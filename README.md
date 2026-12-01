@@ -36,6 +36,10 @@ Current work and research:
 * [n8n workflow and API integration consulting](https://moezzhioua.com/services/n8n-automation-consultant)
 * [Discuss a project](https://moezzhioua.com/contact)
 
+### Free n8n resource
+
+* [Editorial approval and handoff workflow](./resources/n8n-editorial-approval) · Download and run a four-draft test before connecting a publishing system.
+
 Find me on:
 
 * [Upwork](https://www.upwork.com/freelancers/moezz)

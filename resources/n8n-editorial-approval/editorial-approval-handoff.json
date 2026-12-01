@@ -1,0 +1,192 @@
+{
+  "name": "Editorial approval and handoff for researched articles",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e8367233-3402-4bdb-8423-518625ff5509",
+      "name": "Start with mock articles",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const sources = [\n  'https://example.org/research/process-map',\n  'https://example.net/research/acceptance-notes',\n];\n\nreturn [\n  {\n    articleId: 'draft-101',\n    title: 'What a purchase-order handoff should capture',\n    sourceUrls: sources,\n    editorApproved: true,\n    publicationReference: null,\n  },\n  {\n    articleId: 'draft-102',\n    title: 'How to compare invoice approval proposals',\n    sourceUrls: ['https://example.org/research/process-map', 'https://example.org/research/process-map#notes'],\n    editorApproved: 'true',\n    publicationReference: null,\n  },\n  {\n    articleId: 'draft-103',\n    title: 'When to assign an integration owner',\n    sourceUrls: sources,\n    editorApproved: true,\n    publicationReference: 'cms-post-428',\n  },\n  {\n    articleId: 'draft-104',\n    title: 'What a support handover should show',\n    sourceUrls: sources,\n    editorApproved: true,\n  },\n].map(article => ({ json: article }));"
+      },
+      "id": "43e54cd5-b6ff-485f-88b5-69e060c3b439",
+      "name": "Prepare four demo submissions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const minimumSources = 2;\n\nfunction normalizedSource(value) {\n  if (typeof value !== 'string') return null;\n\n  // Match web link candidates without fetching them or relying on Node globals.\n  const withoutFragment = value.trim().split('#', 1)[0];\n  const candidate = /^(https?):\\/\\/([a-z0-9-]+(?:\\.[a-z0-9-]+)+)(?::(\\d{1,5}))?([/?][^\\s<>\"\\\\]*)?$/i.exec(withoutFragment);\n  if (!candidate) return null;\n\n  const [, rawScheme, host, port, rawPath = '/'] = candidate;\n  const scheme = rawScheme.toLowerCase();\n  const defaultPort = scheme === 'https' ? 443 : 80;\n  if (port && (Number(port) === 0 || Number(port) > 65535)) return null;\n  const endpoint = port && Number(port) !== defaultPort ? `${host.toLowerCase()}:${Number(port)}` : host.toLowerCase();\n  const path = rawPath.startsWith('?') ? `/${rawPath}` : rawPath;\n  return `${scheme}://${endpoint}${path}`;\n}\n\nreturn $input.all().map((item, index) => {\n  const article = item.json;\n  const sourceUrls = Array.isArray(article.sourceUrls) ? article.sourceUrls : [];\n  const distinctSourceCount = new Set(sourceUrls.map(normalizedSource).filter(Boolean)).size;\n  const publicationReference = article.publicationReference;\n  const holdReasons = [];\n\n  if (typeof article.articleId !== 'string' || !article.articleId.trim()) {\n    holdReasons.push('article_id_missing');\n  }\n  if (distinctSourceCount < minimumSources) holdReasons.push('insufficient_distinct_sources');\n  if (article.editorApproved !== true) holdReasons.push('editor_approval_required');\n  if (publicationReference !== null && typeof publicationReference !== 'string') {\n    holdReasons.push('publication_reference_unknown');\n  } else if (typeof publicationReference === 'string' && publicationReference.trim()) {\n    holdReasons.push('publication_reference_exists');\n  }\n\n  return {\n    json: {\n      ...article,\n      distinctSourceCount,\n      minimumSources,\n      readyForHandoff: holdReasons.length === 0,\n      holdReasons,\n    },\n    pairedItem: { item: index },\n  };\n});"
+      },
+      "id": "3d0ece42-9431-45ea-8d5f-0a28717f7ffd",
+      "name": "Check editorial requirements",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "4a62117a-aef6-4ffd-b9ea-4f0446c53060",
+              "leftValue": "={{ $json.readyForHandoff }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "03662e27-9502-43df-a03d-999a2d002f6b",
+      "name": "Ready for editorial handoff?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        700,
+        120
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6b3d3a30-7b70-42b2-8748-0e2ff25bf6e6",
+      "name": "Ready for editorial handoff",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        980,
+        40
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "0c5ee3ef-84f7-45c1-8337-eed4b305adf9",
+      "name": "Hold for editorial review",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        980,
+        230
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Test an editorial approval gate\nExecute once with the four mock drafts. Open the final nodes to see one ready item and three held items. Held items include reason codes.\n\nThe workflow only classifies inputs. It does not fetch sources, contact an editor, publish to a CMS, or use any credentials.",
+        "width": 500,
+        "height": 220,
+        "color": 4
+      },
+      "id": "d4686c9b-d670-4d6a-a87e-de22af79ffb1",
+      "name": "Read before running",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -280
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Adapt the gate to your process\nUse a stable draft ID, a trusted approval value, and the latest publication reference. A blank reference or explicit null means no publication is known. A missing reference holds the draft.\n\nCheck source quality separately. Before adding a real publisher, require an atomic claim or a destination idempotency key.",
+        "width": 585,
+        "height": 240,
+        "color": 5
+      },
+      "id": "c8be9910-64a8-4d86-8be1-3310f546a317",
+      "name": "Read before connecting a CMS",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        520,
+        -280
+      ]
+    }
+  ],
+  "connections": {
+    "Start with mock articles": {
+      "main": [
+        [
+          {
+            "node": "Prepare four demo submissions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare four demo submissions": {
+      "main": [
+        [
+          {
+            "node": "Check editorial requirements",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check editorial requirements": {
+      "main": [
+        [
+          {
+            "node": "Ready for editorial handoff?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ready for editorial handoff?": {
+      "main": [
+        [
+          {
+            "node": "Ready for editorial handoff",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Hold for editorial review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": [],
+  "id": "a6f535573c434f33"
+}
