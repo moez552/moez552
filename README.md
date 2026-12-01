@@ -30,6 +30,12 @@ Current work and research:
 * [OutreachGenie](https://www.outreachgenie.ai/) – a workspace for systematic LinkedIn prospecting and outreach
 * [ORCID](https://orcid.org/0009-0004-7149-6290) · [ICAART 2026 paper](https://doi.org/10.5220/0014336500004052)
 
+### Consulting
+
+* [AI knowledge base and Business Brain consulting](https://moezzhioua.com/services/business-brain-consultant)
+* [n8n workflow and API integration consulting](https://moezzhioua.com/services/n8n-automation-consultant)
+* [Discuss a project](https://moezzhioua.com/contact)
+
 Find me on:
 
 * [Upwork](https://www.upwork.com/freelancers/moezz)
